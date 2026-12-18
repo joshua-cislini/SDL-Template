@@ -1,3 +1,32 @@
+/**
+ * @file app.c
+ * @brief SDL3 application shell and starter demo implementation.
+ *
+ * Out of the box, this file implements a working starter demo:
+ * - Resizable window with a VSync-enabled 2D renderer
+ * - Optional 440 Hz stereo audio stream (--audio / SPACE to toggle)
+ * - Optional webcam capture and letterboxed preview (--camera)
+ * - A debug HUD showing active SDL drivers and controls
+ *
+ * ============================================================================
+ * Quick-Start Guide: Turning This Template Into Something New
+ * ============================================================================
+ * 1. Rename the project folder (or set PROJECT and VERSION in config.mk),
+ *    then update the reverse-DNS app identifier in SDL_SetAppMetadata()
+ *    inside app_init().
+ * 2. Customize your default window size, window flags, and enabled subsystems
+ *    in app_default_config() below.
+ * 3. Add your own assets and simulation/game fields to AppState in
+ *    include/app.h. Split larger features into new src/<module>.c and
+ *    include/<module>.h files; the Makefile compiles all src/ .c files
+ *    automatically.
+ * 4. Replace the starter demo logic in app_event(), app_iterate(), and
+ *    app_render(), and delete any starter audio/camera helpers you do not use.
+ * 5. Release every texture, font, sound, or buffer you allocate inside
+ *    app_quit() in reverse initialization order.
+ * ============================================================================
+ */
+
 #include "app.h"
 
 #include <stddef.h>
@@ -10,18 +39,34 @@
 #define PROJECT_VERSION "0.1.0"
 #endif
 
+/* --- Defaults and Starter Demo Constants --------------------------------- */
+
 enum {
+	/* Default window dimensions; override here or via AppConfig. */
 	APP_DEFAULT_WIDTH = 1280,
 	APP_DEFAULT_HEIGHT = 720,
+
+	/* Standard 48 kHz stereo audio settings (reusable for real audio too). */
 	APP_AUDIO_SAMPLE_RATE = 48000,
 	APP_AUDIO_CHANNELS = 2,
 	APP_AUDIO_CHUNK_FRAMES = 512,
 };
 
+/* Starter demo constants (safe to delete when replacing the tone/HUD). */
 static const float APP_AUDIO_TONE_HZ = 440.0F;
 static const float APP_AUDIO_TONE_AMPLITUDE = 0.12F;
 static const float APP_HUD_SCALE = 2.0F;
 
+/*
+ * Returns the baseline startup configuration used by main.c and tests.
+ *
+ * Customize this for your project:
+ * - Change .width / .height for your target resolution.
+ * - Combine .window_flags (e.g., SDL_WINDOW_RESIZABLE |
+ *   SDL_WINDOW_HIGH_PIXEL_DENSITY, or SDL_WINDOW_FULLSCREEN).
+ * - Set .enable_audio = true if your app always plays sound (and leave
+ *   .play_test_tone = false).
+ */
 AppConfig app_default_config(void) {
 	const AppConfig cfg = {
 		.title = PROJECT_NAME,
@@ -36,6 +81,19 @@ AppConfig app_default_config(void) {
 	return cfg;
 }
 
+/* --- Subsystem Initialization -------------------------------------------- */
+
+/*
+ * Creates the window and SDL3 2D renderer.
+ *
+ * Extending for a new project:
+ * - For pixel-art or resolution-independent 2D games, call
+ *   SDL_SetRenderLogicalPresentation() here (e.g., 320x180 or 1920x1080).
+ * - Load startup textures or fonts right after renderer creation (or in
+ *   app_init()) and store them in AppState.
+ * - For 3D or custom shaders, replace SDL_CreateWindowAndRenderer() with
+ *   SDL_CreateWindow() + SDL_CreateGPUDevice() (SDL3 GPU API).
+ */
 static bool app_init_video(AppState *state) {
 	if(!SDL_CreateWindowAndRenderer(
 		   state->config.title, state->config.width, state->config.height,
@@ -44,10 +102,21 @@ static bool app_init_video(AppState *state) {
 					 "Couldn't create window and renderer: %s", SDL_GetError());
 		return false;
 	}
+	/* Enable VSync (1) to cap frame rate to the display refresh rate. */
 	(void)SDL_SetRenderVSync(state->renderer, 1);
 	return true;
 }
 
+/*
+ * Opens the default playback device through SDL3's SDL_AudioStream API.
+ *
+ * SDL3 opens audio devices paused by default, so SDL_ResumeAudioStreamDevice()
+ * is required before audio plays. For real sound effects or music:
+ * - Push decoded PCM data (e.g., from SDL_LoadWAV) with
+ *   SDL_PutAudioStreamData(), or
+ * - Register a pull callback via SDL_SetAudioStreamGetCallback() for custom
+ *   mixing.
+ */
 static void app_init_audio(AppState *state) {
 	const SDL_AudioSpec spec = {
 		.format = SDL_AUDIO_F32,
@@ -66,6 +135,12 @@ static void app_init_audio(AppState *state) {
 	(void)SDL_ResumeAudioStreamDevice(state->audio_stream);
 }
 
+/*
+ * Starter helper: enumerates cameras and opens the first available device.
+ * Permission is requested asynchronously by the OS (see
+ * SDL_EVENT_CAMERA_DEVICE_APPROVED / DENIED in app_event()).
+ * Delete this helper if your project does not need webcam input.
+ */
 static void app_init_camera(AppState *state) {
 	int camera_count = 0;
 	SDL_CameraID *cameras = SDL_GetCameras(&camera_count);
@@ -90,6 +165,13 @@ static void app_init_camera(AppState *state) {
 	SDL_free(cameras);
 }
 
+/* --- Starter Demo Audio and Camera Helpers ------------------------------- */
+
+/*
+ * Starter demo: synthesizes a 440 Hz stereo sine wave while keeping ~100 ms
+ * of audio buffered (non-blocking backpressure via SDL_GetAudioStreamQueued()).
+ * Replace this with your own audio mixer/streaming or delete it if unused.
+ */
 static void app_pump_audio(AppState *state) {
 	if(state->audio_stream == nullptr || !state->play_test_tone) {
 		return;
@@ -123,6 +205,12 @@ static void app_pump_audio(AppState *state) {
 								 (int)sizeof(samples));
 }
 
+/*
+ * Starter demo: polls for the latest camera frame, recreates the streaming
+ * GPU texture if the camera dimensions/format change, uploads pixels, and
+ * releases the frame. Every non-NULL SDL_AcquireCameraFrame() must be paired
+ * with SDL_ReleaseCameraFrame(). Delete if your project does not use a camera.
+ */
 static void app_update_camera(AppState *state) {
 	if(state->camera == nullptr || state->renderer == nullptr) {
 		return;
@@ -155,6 +243,7 @@ static void app_update_camera(AppState *state) {
 	SDL_ReleaseCameraFrame(state->camera, frame);
 }
 
+/* Maps the OS camera permission state to a human-readable HUD label. */
 static const char *app_camera_status(const AppState *state) {
 	if(!state->config.enable_camera) {
 		return "disabled";
@@ -173,6 +262,11 @@ static const char *app_camera_status(const AppState *state) {
 	}
 }
 
+/*
+ * Draws the camera texture centered and letterboxed inside the output.
+ * This aspect-fit SDL_FRect pattern is handy to reuse when scaling any scene
+ * render target or background image to fit a resizable window.
+ */
 static void app_render_camera(AppState *state) {
 	if(state->camera_texture == nullptr) {
 		return;
@@ -207,16 +301,32 @@ static void app_render_camera(AppState *state) {
 							&dst);
 }
 
+/* --- Rendering ----------------------------------------------------------- */
+
+/*
+ * Main rendering hook called once per frame from app_iterate().
+ *
+ * Typical frame order for a new 2D app or game:
+ * 1. Clear the backbuffer with SDL_SetRenderDrawColor() + SDL_RenderClear().
+ * 2. Draw your world, sprites, shapes, and textures (SDL_RenderTexture(),
+ *    SDL_RenderFillRect(), SDL_RenderGeometry(), etc.).
+ * 3. Draw UI / HUD overlays (SDL_RenderDebugText* is built in for quick debug
+ *    readouts; guard it with #ifdef DEBUG or replace it with your own UI).
+ * 4. Present the completed frame with SDL_RenderPresent().
+ */
 static void app_render(AppState *state) {
 	if(state->renderer == nullptr) {
 		return;
 	}
 
+	/* 1. Clear the screen with a dark slate background. */
 	(void)SDL_SetRenderDrawColor(state->renderer, 20, 24, 34, SDL_ALPHA_OPAQUE);
 	(void)SDL_RenderClear(state->renderer);
 
+	/* 2. Draw scene content (replace app_render_camera with your own draw). */
 	app_render_camera(state);
 
+	/* 3. Starter debug HUD overlay (replace or wrap in #ifdef DEBUG). */
 	const int sdl_ver = SDL_GetVersion();
 	const char *video_driver = SDL_GetCurrentVideoDriver();
 	const char *renderer_name = SDL_GetRendererName(state->renderer);
@@ -270,16 +380,35 @@ static void app_render(AppState *state) {
 								  "Controls: ESC Quit");
 	}
 
+	/* Always reset render scale before presenting or drawing unscaled elements.
+	 */
 	(void)SDL_SetRenderScale(state->renderer, 1.0F, 1.0F);
+
+	/* 4. Swap buffers / present the frame to the window. */
 	(void)SDL_RenderPresent(state->renderer);
 }
 
+/* --- Public Application Lifecycle ---------------------------------------- */
+
+/*
+ * Initializes SDL subsystems, allocates AppState, and sets up devices.
+ *
+ * When building something new:
+ * - Replace "com.example.sdl3template" with your own reverse-DNS app ID.
+ * - Add extra SDL_INIT_* flags if needed (e.g., SDL_INIT_GAMEPAD,
+ *   SDL_INIT_HAPTIC, SDL_INIT_SENSOR).
+ * - Initialize your own game/app subsystems and load assets right after
+ *   app_init_video(); on failure, clean up via app_quit() or free resources
+ *   and return SDL_APP_FAILURE.
+ */
 SDL_AppResult app_init(AppState **out_state, const AppConfig *config) {
 	if(out_state == nullptr) {
 		return SDL_APP_FAILURE;
 	}
 	*out_state = nullptr;
 
+	/* Sanitize configuration values so callers can override fields selectively.
+	 */
 	AppConfig cfg = (config != nullptr) ? *config : app_default_config();
 	if(cfg.width <= 0) {
 		cfg.width = APP_DEFAULT_WIDTH;
@@ -291,6 +420,7 @@ SDL_AppResult app_init(AppState **out_state, const AppConfig *config) {
 		cfg.title = PROJECT_NAME;
 	}
 
+	/* TODO: Change the third argument to your project's reverse-DNS ID. */
 	(void)SDL_SetAppMetadata(cfg.title, PROJECT_VERSION,
 							 "com.example.sdl3template");
 
@@ -311,6 +441,7 @@ SDL_AppResult app_init(AppState **out_state, const AppConfig *config) {
 		return SDL_APP_FAILURE;
 	}
 
+	/* Zero-initialize AppState so cleanup in app_quit() is always NULL-safe. */
 	AppState *state = SDL_calloc(1, sizeof(*state));
 	if(state == nullptr) {
 		SDL_QuitSubSystem(flags);
@@ -334,10 +465,24 @@ SDL_AppResult app_init(AppState **out_state, const AppConfig *config) {
 		app_init_camera(state);
 	}
 
+	/* TODO: Initialize your scene/world and load textures/assets here. */
+
 	*out_state = state;
 	return SDL_APP_CONTINUE;
 }
 
+/*
+ * Input and window/device event handling hook.
+ *
+ * Add cases to the switch for the events your application handles:
+ * - Keyboard: SDL_EVENT_KEY_DOWN / SDL_EVENT_KEY_UP (check event->key.repeat
+ *   to ignore auto-repeat, or use event->key.scancode / SDL_SCANCODE_* for
+ *   physical WASD/arrow keys independent of keyboard layout).
+ * - Mouse: SDL_EVENT_MOUSE_BUTTON_DOWN, SDL_EVENT_MOUSE_MOTION,
+ *   SDL_EVENT_MOUSE_WHEEL.
+ * - Window: SDL_EVENT_WINDOW_RESIZED, SDL_EVENT_WINDOW_FOCUS_LOST.
+ * - Gamepad: SDL_EVENT_GAMEPAD_ADDED, SDL_EVENT_GAMEPAD_BUTTON_DOWN.
+ */
 SDL_AppResult app_event(AppState *state, const SDL_Event *event) {
 	if(event == nullptr) {
 		return SDL_APP_CONTINUE;
@@ -350,6 +495,8 @@ SDL_AppResult app_event(AppState *state, const SDL_Event *event) {
 		if(event->key.key == SDLK_ESCAPE) {
 			return SDL_APP_SUCCESS;
 		}
+		/* Starter demo control: SPACE toggles the 440 Hz tone; replace freely.
+		 */
 		if(event->key.key == SDLK_SPACE && state != nullptr &&
 		   state->audio_stream != nullptr) {
 			if(state->play_test_tone) {
@@ -373,6 +520,16 @@ SDL_AppResult app_event(AppState *state, const SDL_Event *event) {
 	return SDL_APP_CONTINUE;
 }
 
+/*
+ * Per-frame update and render hook called continuously by SDL3.
+ *
+ * Typical loop for a new app or game:
+ * 1. Compute frame delta time (`dt`) using SDL_GetTicksNS() and a `last_ticks`
+ *    field on AppState (clamp `dt` so pausing/breakpoints do not cause jumps).
+ * 2. Update simulation, physics, animations, and AI using `dt`.
+ * 3. Call app_render(state) to draw the updated frame.
+ * Remove app_pump_audio() / app_update_camera() if you do not use them.
+ */
 SDL_AppResult app_iterate(AppState *state) {
 	if(state == nullptr) {
 		return SDL_APP_FAILURE;
@@ -386,12 +543,21 @@ SDL_AppResult app_iterate(AppState *state) {
 	return SDL_APP_CONTINUE;
 }
 
+/*
+ * Reverse-order teardown called when the application exits.
+ *
+ * Destroy your own resources (textures, fonts, audio buffers, world state)
+ * BEFORE destroying the renderer and window, then close devices, quit the
+ * initialized SDL subsystems, free AppState, and call SDL_Quit().
+ */
 void app_quit(AppState *state, SDL_AppResult result) {
 	(void)result;
 
 	if(state == nullptr) {
 		return;
 	}
+
+	/* TODO: Destroy any custom textures, fonts, or game state here first. */
 
 	if(state->camera_texture != nullptr) {
 		SDL_DestroyTexture(state->camera_texture);

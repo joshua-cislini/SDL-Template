@@ -6,6 +6,15 @@
 #
 #  Every variable uses `?=` so it can also be overridden from the command line:
 #      make PROJECT=demo BUILD=release
+#
+# --- New Project Checklist ---------------------------------------------------
+#  1. Rename the repository folder (sets PROJECT automatically) or set PROJECT.
+#  2. Update VERSION below (exposed to C code as PROJECT_VERSION).
+#  3. Add system libs to LDLIBS or packages to PKG_CONFIG_PACKAGES (or drop
+#     third-party headers/libs/DLLs into include/, lib/, and bin/).
+#  4. For Windows release GUI builds without a console window, add -mwindows
+#     to EXTRA_LDFLAGS (e.g. EXTRA_LDFLAGS ?= -mwindows).
+#  5. Update the reverse-DNS ID in SDL_SetAppMetadata() inside src/app.c.
 # =============================================================================
 
 # --- Identity ----------------------------------------------------------------

@@ -1,6 +1,9 @@
 {
 	// F5 builds (task "Build") and debugs build/debug/bin/<PROJECT>.
 	// By default, PROJECT is the folder name (or set explicitly in config.mk).
+	// - To pass CLI flags while debugging (for example ["--audio"]), edit "args".
+	// - If you override PROJECT in config.mk instead of renaming the folder,
+	//   replace ${workspaceFolderBasename} in "program" below with your PROJECT.
 	"version": "0.2.0",
 	"configurations": [
 		{

@@ -1,3 +1,9 @@
+# GitHub Actions CI for this template (Linux, macOS, Windows UCRT64, clang-format).
+# How to adapt for a new project:
+# - If you add extra dependencies beyond the bundled Windows SDL3 binaries
+#   (or target Linux/macOS SDL3 packages), install them before `make` on each
+#   runner (apt / brew / pacman) or set PKG_CONFIG_PACKAGES in config.mk.
+# - Adjust WERROR=1 or sanitizer flags below to match your project's strictness.
 name: CI
 
 on:

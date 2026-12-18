@@ -1,3 +1,6 @@
+# Formatting rules applied by `make format` and checked by `make format-check`.
+# Customize indentation or brace style here for your new project; vendored
+# SDL3 headers are exempted by include/SDL3/.clang-format.
 BasedOnStyle: LLVM
 IndentWidth: 4
 UseTab: Always

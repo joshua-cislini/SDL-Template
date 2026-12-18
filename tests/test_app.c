@@ -1,3 +1,19 @@
+/**
+ * @file test_app.c
+ * @brief Headless starter tests for the SDL3 application shell.
+ *
+ * How testing works in this template:
+ * - Every file named tests/test_<name>.c is auto-discovered by the Makefile
+ *   and built into its own executable (build/<mode>/bin/test_<name>).
+ * - src/main.c (MAIN_SRC) is excluded when linking tests so each test suite
+ *   can define its own main().
+ * - Any .c file in tests/ that does NOT start with "test_" (for example,
+ *   tests/fixtures.c or tests/mock_input.c) is compiled as shared test support
+ *   and linked into every test executable.
+ * - Run all suites with `make test`, or a single suite with
+ *   `make run-test_<name>` (e.g. `make run-test_app`).
+ */
+
 #include <SDL3/SDL.h>
 #include <stddef.h>
 #include <string.h>
@@ -5,12 +21,18 @@
 #include "app.h"
 #include "test_framework.h"
 
+/*
+ * Force SDL3's built-in "dummy" backends so tests run headlessly in CI and
+ * terminals without a display server, audio hardware, or webcam.
+ * Call this before app_init() whenever a test initializes SDL subsystems.
+ */
 static void enable_headless_drivers(void) {
 	(void)SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "dummy");
 	(void)SDL_SetHint(SDL_HINT_AUDIO_DRIVER, "dummy");
 	(void)SDL_SetHint(SDL_HINT_CAMERA_DRIVER, "dummy");
 }
 
+/* Verifies the bundled SDL3 version and that dummy drivers are available. */
 static void test_sdl_version_and_drivers(void) {
 	const int ver = SDL_GetVersion();
 
@@ -20,6 +42,7 @@ static void test_sdl_version_and_drivers(void) {
 	CHECK(SDL_GetNumCameraDrivers() > 0);
 }
 
+/* Update this test if you change defaults in app_default_config(). */
 static void test_default_config(void) {
 	const AppConfig cfg = app_default_config();
 
@@ -31,6 +54,7 @@ static void test_default_config(void) {
 	CHECK(!cfg.play_test_tone);
 }
 
+/* Verifies window/renderer startup, one frame iteration, and clean teardown. */
 static void test_screen_lifecycle(void) {
 	enable_headless_drivers();
 
@@ -49,6 +73,8 @@ static void test_screen_lifecycle(void) {
 	}
 }
 
+/* Starter audio test: update or remove if you drop audio_stream from AppState.
+ */
 static void test_audio_lifecycle(void) {
 	enable_headless_drivers();
 
@@ -73,6 +99,7 @@ static void test_audio_lifecycle(void) {
 	}
 }
 
+/* Starter camera test: update or remove if you drop camera from AppState. */
 static void test_camera_lifecycle(void) {
 	enable_headless_drivers();
 
@@ -101,6 +128,10 @@ static void test_camera_lifecycle(void) {
 	}
 }
 
+/*
+ * Demonstrates testing app_event() directly with synthetic SDL_Event structs.
+ * Add similar tests for your own keybindings, mouse actions, or game states.
+ */
 static void test_events_quit_and_escape(void) {
 	AppState state;
 	SDL_zero(state);
@@ -121,6 +152,8 @@ static void test_events_quit_and_escape(void) {
 	CHECK_EQ_INT(SDL_APP_CONTINUE, app_event(&state, &ev));
 }
 
+/* Register each test function here; TEST_REPORT() returns non-zero on failure.
+ */
 int main(void) {
 	RUN_TEST(test_sdl_version_and_drivers);
 	RUN_TEST(test_default_config);

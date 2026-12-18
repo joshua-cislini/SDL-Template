@@ -20,6 +20,13 @@
  * }
  * @endcode
  *
+ * Adding custom assertions & shared helpers:
+ * - Add project-specific macros below (for example CHECK_NEAR for floats) by
+ *   incrementing `tf_checks_run` and calling `TF_FAIL_(...)` on mismatch.
+ * - Any .c file in tests/ whose name does NOT start with `test_` (such as
+ *   tests/fixtures.c) is automatically compiled and linked into every
+ *   test_<name> executable by the Makefile.
+ *
  * Swap it for Unity, cmocka, greatest, ... if you need more.
  */
 #ifndef TEST_FRAMEWORK_H
